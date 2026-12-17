@@ -280,9 +280,27 @@ async def cb_answer(cb: CallbackQuery):
         await show_question(cb.message, test)
 
 
+async def keepalive_server():
+    """Мини HTTP-сервер: отвечает на /ping, чтобы бесплатный инстанс Render не засыпал."""
+    from aiohttp import web
+
+    async def ping(request):
+        return web.json_response({"ok": True, "bot": "zakonka"})
+
+    app = web.Application()
+    app.router.add_get("/", ping)
+    app.router.add_get("/ping", ping)
+    runner = web.AppRunner(app)
+    await runner.setup()
+    site = web.TCPSite(runner, "0.0.0.0", int(os.getenv("PORT", "8080")))
+    await site.start()
+    logging.info("Keep-alive HTTP server on port %s", os.getenv("PORT", "8080"))
+
+
 async def main():
     logging.basicConfig(level=logging.INFO)
     bot = Bot(token=BOT_TOKEN, default=DefaultBotProperties(parse_mode=ParseMode.HTML))
+    asyncio.create_task(keepalive_server())
     while True:
         try:
             await dp.start_polling(bot)
