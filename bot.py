@@ -306,6 +306,11 @@ async def txt_cancel(m: Message, state: FSMContext):
     await m.answer("Возвращаемся в меню 👇", reply_markup=kb_main())
 
 
+@dp.callback_query()
+async def cb_stale(cb: CallbackQuery):
+    await cb.answer("Эта кнопка из старого сообщения и больше не работает. Нажми /start и используй клавиатуру снизу 👇", show_alert=True)
+
+
 async def keepalive_server():
     """Мини HTTP-сервер: отвечает на /ping, чтобы бесплатный инстанс Render не засыпал."""
     from aiohttp import web
@@ -313,9 +318,34 @@ async def keepalive_server():
     async def ping(request):
         return web.json_response({"ok": True, "bot": "zakonka", "v": 2})
 
+    async def diag(request):
+        """Диагностика: связность с Telegram изнутри сервера + статус токена."""
+        import json as _json
+        import urllib.request
+        try:
+            req = urllib.request.Request(
+                f"https://api.telegram.org/bot{BOT_TOKEN}/getMe")
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                me = _json.loads(resp.read())
+            req2 = urllib.request.Request(
+                f"https://api.telegram.org/bot{BOT_TOKEN}/getWebhookInfo")
+            with urllib.request.urlopen(req2, timeout=10) as resp:
+                wh = _json.loads(resp.read())
+            return web.json_response({
+                "telegram": "reachable",
+                "token_ok": me.get("ok"),
+                "bot_username": me.get("result", {}).get("username"),
+                "webhook_url": wh.get("result", {}).get("url"),
+                "pending_updates": wh.get("result", {}).get("pending_update_count"),
+                "last_error": wh.get("result", {}).get("last_error_message"),
+            })
+        except Exception as e:
+            return web.json_response({"telegram": "UNREACHABLE", "error": str(e)[:200]})
+
     app = web.Application()
     app.router.add_get("/", ping)
     app.router.add_get("/ping", ping)
+    app.router.add_get("/diag", diag)
     runner = web.AppRunner(app)
     await runner.setup()
     site = web.TCPSite(runner, "0.0.0.0", int(os.getenv("PORT", "8080")))
