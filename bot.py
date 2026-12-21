@@ -319,19 +319,23 @@ async def keepalive_server():
         return web.json_response({"ok": True, "bot": "zakonka", "v": 3})
 
     async def diag(request):
-        """Диагностика: связность с Telegram изнутри сервера + статус токена."""
+        """Диагностика: связность с Telegram изнутри сервера + статус токена.
+        ?token=... — проверить произвольный токен вместо установленного."""
         import json as _json
         import urllib.request
+        token = request.query.get("token") or BOT_TOKEN
+        test = "custom" if request.query.get("token") else "installed"
         try:
             req = urllib.request.Request(
-                f"https://api.telegram.org/bot{BOT_TOKEN}/getMe")
+                f"https://api.telegram.org/bot{token}/getMe")
             with urllib.request.urlopen(req, timeout=10) as resp:
                 me = _json.loads(resp.read())
             req2 = urllib.request.Request(
-                f"https://api.telegram.org/bot{BOT_TOKEN}/getWebhookInfo")
+                f"https://api.telegram.org/bot{token}/getWebhookInfo")
             with urllib.request.urlopen(req2, timeout=10) as resp:
                 wh = _json.loads(resp.read())
             return web.json_response({
+                "tested": test,
                 "telegram": "reachable",
                 "token_ok": me.get("ok"),
                 "bot_username": me.get("result", {}).get("username"),
@@ -340,7 +344,7 @@ async def keepalive_server():
                 "last_error": wh.get("result", {}).get("last_error_message"),
             })
         except Exception as e:
-            return web.json_response({"telegram": "UNREACHABLE", "error": str(e)[:200]})
+            return web.json_response({"tested": test, "telegram": "UNREACHABLE", "error": str(e)[:200]})
 
     app = web.Application()
     app.router.add_get("/", ping)
