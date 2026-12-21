@@ -316,7 +316,7 @@ async def keepalive_server():
     from aiohttp import web
 
     async def ping(request):
-        return web.json_response({"ok": True, "bot": "zakonka", "v": 2})
+        return web.json_response({"ok": True, "bot": "zakonka", "v": 3})
 
     async def diag(request):
         """Диагностика: связность с Telegram изнутри сервера + статус токена."""
