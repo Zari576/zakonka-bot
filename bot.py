@@ -60,6 +60,7 @@ tests: dict[int, dict] = {}
 
 def menu_kb() -> InlineKeyboardMarkup:
     rows = [
+        [InlineKeyboardButton(text="📌 Основания (задержание/документы)", callback_data="grounds")],
         [InlineKeyboardButton(text="📚 Законка (файлы)", callback_data="laws")],
         [InlineKeyboardButton(text=DOCS["ustav"], callback_data="doc:ustav"),
          InlineKeyboardButton(text=DOCS["uk"], callback_data="doc:uk"),
@@ -147,6 +148,34 @@ async def cb_struct(cb: CallbackQuery):
 @dp.callback_query(F.data == "menu")
 async def cb_menu(cb: CallbackQuery):
     await cb.message.edit_text("Главное меню 👇", reply_markup=menu_kb())
+
+
+@dp.callback_query(F.data == "grounds")
+async def cb_grounds(cb: CallbackQuery):
+    text = (
+        "📌 <b>ОСНОВАНИЯ ДЛЯ ЗАДЕРЖАНИЯ</b> (ППК ст.16 ч.2 — достаточно ОДНОГО)\n\n"
+        "а) Лицо застигнуто в момент преступления или сразу после — госслужащим\n"
+        "б) Явные следы преступления на нём/одежде/при нём/в жилище\n"
+        "в) 3+ свидетеля указывают на лицо (родня/знакомые/коллеги НЕ считаются)\n"
+        "г) Фото/видеофиксация преступления этим лицом (включая боло от CAM-систем)\n"
+        "д) Ордер на задержание\n"
+        "е) Требование Генпрокурора / его заместителей\n"
+        "ж) Ориентировка на ТС или лицо\n"
+        "з) Лицо находится в боло-розыске (проверь актуальность!)\n\n"
+        "🚫 НЕЛЬЗЯ задерживать: по данным электронной базы о госслужащих без иных доказательств (ст.11 ч.4); по надзорным материалам без ордера прокуратуры/суда (ст.11 ч.3)\n\n"
+        "📌 <b>ПРОВЕРКА ДОКУМЕНТОВ</b>\n\n"
+        "1️⃣ Право требовать доки/снять маску — у любого сотрудника при исполнении (ППК ст.16 ч.3)\n"
+        "2️⃣ Отказ (устный/письменный) или игнорирование >10 секунд = отказ → каф + «Вы задержаны до установления Вашей личности» (ППК ст.16 ч.3)\n"
+        "3️⃣ Порядок установки личности: каф → представиться → снять маску → документы + фоторобот → первичный обыск (ППК ст.16 ч.3 п.1-5)\n\n"
+        "📌 <b>СПЕЦИАЛЬНЫЕ ОСНОВАНИЯ ПРОВЕРОК</b>\n\n"
+        "• Охота/рыбалка — лицензия «Fishing»: Закон об охоте и рыбалке ст.24 (контроль LSPD/Sheriff)\n"
+        "• Пикапы/фургоны/грузовики — лицензии, накладная, осмотр кузова: ДК п.6.50\n"
+        "• Водитель обязан предъявить лицензию: ДК ст.7; пройти освидетельствование: ДК ст.9\n"
+        "• Оружие: проверка мест хранения и доков при подозрении — Рег.органы ст.19 п.к\n"
+        "• Документы при подозрении в преступлении/розыске: Рег.органы ст.19 п.б\n\n"
+        "⚠️ После проверки: чист → отпустил немедленно; основание есть → задержание по ст.16 ч.2, арест по ст.27"
+    )
+    await cb.message.edit_text(text, reply_markup=menu_kb())
 
 
 @dp.callback_query(F.data == "laws")
@@ -299,14 +328,19 @@ async def keepalive_server():
 
 async def main():
     logging.basicConfig(level=logging.INFO)
+    if "ВСТАВЬ" in BOT_TOKEN:
+        logging.critical("BOT_TOKEN не задан!")
+        return
     bot = Bot(token=BOT_TOKEN, default=DefaultBotProperties(parse_mode=ParseMode.HTML))
     asyncio.create_task(keepalive_server())
+    backoff = 5
     while True:
         try:
             await dp.start_polling(bot)
         except Exception as e:
-            logging.warning("Сбой (%s). Перезапуск через 5 сек...", e)
-            await asyncio.sleep(5)
+            logging.warning("Сбой (%s: %s). Перезапуск через %d сек...", type(e).__name__, str(e)[:150], backoff)
+            await asyncio.sleep(backoff)
+            backoff = min(backoff * 2, 60)  # растущая пауза, максимум минута
 
 
 if __name__ == "__main__":
