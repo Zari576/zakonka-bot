@@ -311,7 +311,7 @@ async def keepalive_server():
     from aiohttp import web
 
     async def ping(request):
-        return web.json_response({"ok": True, "bot": "zakonka"})
+        return web.json_response({"ok": True, "bot": "zakonka", "v": 2})
 
     app = web.Application()
     app.router.add_get("/", ping)
